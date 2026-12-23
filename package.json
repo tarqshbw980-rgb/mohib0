@@ -1,1 +1,1 @@
-{"name":"mohib-shamali","type":"module","private":true}
+{"name":"mohib-shamali","type":"module","private":true,"dependencies":{"@vercel/analytics":"^2.0.1"}}
