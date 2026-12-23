@@ -1,1 +1,1 @@
-{"name":"mohib-shamali","type":"module","private":true}
+{"name":"mohib-shamali","type":"module","private":true,"dependencies":{"@vercel/speed-insights":"^2.1.1"}}
