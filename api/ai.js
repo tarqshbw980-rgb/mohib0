@@ -1,34 +1,55 @@
 const ks = () => (process.env.GEMINI_KEYS || process.env.GEMINI_API_KEY || '').split(',').map(s => s.trim()).filter(Boolean);
 const B = 'https://generativelanguage.googleapis.com/v1beta/';
 let C = null;
+let CT = 0;
+let KI = 0;
 
-async function models() {
-  if (C) return C;
+function keyOrder() {
+  const a = ks();
+  if (!a.length) return a;
+  const s = KI % a.length;
+  return a.slice(s).concat(a.slice(0, s));
+}
+
+async function models(force) {
+  if (C && !force && Date.now() - CT < 6 * 3600 * 1000) return C;
   const k = ks()[0];
   if (!k) throw new Error('مفتاح GEMINI_KEYS غير مضبوط في Vercel');
-  const r = await fetch(B + 'models?pageSize=200', { headers: { 'x-goog-api-key': k } });
+  const r = await fetch(B + 'models?pageSize=200', { headers: { 'x-goog-api-key': k }, signal: AbortSignal.timeout(15000) });
   const j = await r.json();
   if (!r.ok) throw new Error('models ' + r.status + ' ' + JSON.stringify(j).slice(0, 150));
   C = (j.models || []).map(m => m.name.replace('models/', ''));
+  CT = Date.now();
   return C;
 }
 
-async function pick(re, bad) {
-  const all = await models();
+async function pick(re, bad, force) {
+  const all = await models(force);
   return all.filter(n => re.test(n) && !(bad && bad.test(n))).sort().reverse();
 }
 
-async function gem(m, body) {
+async function gem(m, body, ms) {
   let last = '';
-  for (const k of ks()) {
-    const r = await fetch(B + 'models/' + m + ':generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k },
-      body: JSON.stringify(body)
-    });
+  for (const k of keyOrder()) {
+    let r;
+    try {
+      r = await fetch(B + 'models/' + m + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(ms || 40000)
+      });
+    } catch (e) {
+      last = 'net ' + String(e.message).slice(0, 80);
+      continue;
+    }
     if (r.ok) return r.json();
     last = r.status + ' ' + (await r.text()).slice(0, 150);
-    if (![429, 403, 500, 503].includes(r.status)) break;
+    if ([429, 403, 500, 503].includes(r.status)) {
+      KI++;
+      continue;
+    }
+    break;
   }
   throw new Error(last || 'no key');
 }
@@ -45,7 +66,21 @@ async function run(ms, body, get) {
   throw new Error(err || 'no model');
 }
 
-const txt = j => ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join('').trim();
+// علاج تلقائي: إذا فشلت كل النماذج لأن الأسماء تغيّرت، نحدّث القائمة ونعيد المحاولة مرة
+async function runAuto(getMs, body, get) {
+  try {
+    return await run(await getMs(false), body, get);
+  } catch (e) {
+    if (/404|not found|no model/i.test(String(e.message))) {
+      C = null;
+      return await run(await getMs(true), body, get);
+    }
+    throw e;
+  }
+}
+
+const rawText = j => ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join('');
+const txt = j => rawText(j).trim();
 
 const V = {
   m: ['Charon', 'Fenrir', 'Orus', 'Puck', 'Algieba', 'Alnilam', 'Rasalgethi', 'Enceladus', 'Iapetus'],
@@ -69,6 +104,7 @@ const ST = {
   'إعلاني': 'as an advertising announcer: bright and attractive',
   'إلقاء واضح': 'with clear, measured, well-articulated delivery'
 };
+const ALLV = V.m.concat(V.f);
 
 function wav(pcm, r = 24000) {
   const h = Buffer.alloc(44);
@@ -88,101 +124,4 @@ function wav(pcm, r = 24000) {
 }
 
 const bad = /tts|image|live|audio|embed|vision|learnlm|gemma|robotics|computer|exp/;
-const im = a => (a || []).slice(0, 3).map(i => ({ inlineData: { mimeType: i.m, data: i.d } }));
-
-async function chat(b, res) {
-  const q = b.tier !== 'complex';
-  const first = q ? await pick(/flash-lite/, bad) : await pick(/pro/, bad);
-  const ms = [process.env.CHAT_MODEL, ...first, ...(await pick(/flash/, bad))].filter(Boolean);
-  const contents = (b.messages || []).map(m => ({
-    role: m.role === 'user' ? 'user' : 'model',
-    parts: [{ text: String(m.content) }]
-  }));
-  if (contents.length) contents[contents.length - 1].parts.push(...im(b.imgs));
-  const gc = { maxOutputTokens: 2048 };
-  if (q) gc.thinkingConfig = { thinkingBudget: 0 };
-  const text = await run(ms, { contents, generationConfig: gc }, j => {
-    const t = txt(j);
-    if (!t) throw new Error('empty');
-    return t;
-  });
-  return res.json({ text });
-}
-
-async function image(b, res) {
-  const raw = String(b.prompt || '').slice(0, 1500);
-  const n = (b.imgs || []).length;
-  let p = raw;
-  try {
-    const tm = (await pick(/flash-lite|flash/, bad))[0];
-    const ask = 'Rewrite this Arabic image request as ONE detailed professional image-generation prompt in English. Keep every detail. Unless the user asks for old, vintage or historical style, make it modern, contemporary, year 2027, ultra realistic, sharp, professional quality. '
-      + (n ? "A reference photo is attached: keep the person's face and identity exactly, change only what is asked. " : '')
-      + 'Output the prompt only.\n\nRequest: ' + raw;
-    p = txt(await gem(tm, { contents: [{ parts: [{ text: ask }] }] })) || raw;
-  } catch (e) {
-    p = raw;
-  }
-  const ms = [process.env.IMAGE_MODEL, ...(await pick(/image/, /imagen|veo/))].filter(Boolean);
-  const img = await run(ms, {
-    contents: [{ parts: [{ text: p }, ...im(b.imgs)] }],
-    generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
-  }, j => {
-    const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
-    const x = parts.find(y => y.inlineData);
-    if (!x) throw new Error('no image');
-    return 'data:' + x.inlineData.mimeType + ';base64,' + x.inlineData.data;
-  });
-  return res.json({ image: img });
-}
-
-async function tts(b, res) {
-  const g = b.gender === 'f' ? 'f' : 'm';
-  const t = String(b.text || '').slice(0, 2500);
-  let body;
-  if (b.dialog) {
-    body = {
-      contents: [{ parts: [{ text: 'Read this Arabic conversation as an exciting advertisement. Host has a deep, rough, older male voice. Guest has a young, energetic voice.\n' + t }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          multiSpeakerVoiceConfig: {
-            speakerVoiceConfigs: [
-              { speaker: 'Host', voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } } },
-              { speaker: 'Guest', voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } }
-            ]
-          }
-        }
-      }
-    };
-  } else {
-    const i = Math.max(0, L[g].indexOf(b.voice));
-    body = {
-      contents: [{ parts: [{ text: 'Say ' + ST[L[g][i]] + ':\n' + t }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: V[g][i] } } }
-      }
-    };
-  }
-  const ms = [process.env.TTS_MODEL, ...(await pick(/tts/))].filter(Boolean);
-  const buf = await run(ms, body, j => {
-    const d = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].inlineData && j.candidates[0].content.parts[0].inlineData.data;
-    if (!d) throw new Error('no audio');
-    return wav(Buffer.from(d, 'base64'));
-  });
-  res.setHeader('Content-Type', 'audio/wav');
-  return res.send(buf);
-}
-
-export default async function handler(req, res) {
-  try {
-    const k = req.query && req.query.k;
-    const b = req.body || {};
-    if (k === 'chat') return await chat(b, res);
-    if (k === 'image') return await image(b, res);
-    if (k === 'tts') return await tts(b, res);
-    return res.status(400).json({ error: 'bad request' });
-  } catch (e) {
-    return res.status(500).json({ error: String(e.message) });
-  }
-}
+const im = a => (a || []).slice(0, 3).map(i => ({ inlineData: { mimeType: i.
