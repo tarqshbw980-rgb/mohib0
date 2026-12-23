@@ -1,22 +1,18 @@
-ةimport {gem,pick} from './_g.js';
+import {gem,need} from './_g.js';
+const T={quick:['gemini-3.5-flash-lite','gemini-3.8-flash'],default:['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-3.5-flash'],complex:['gemini-3.8-flash','gemini-3.5-flash']};
 export default async function handler(req,res){
+ if(!await need(req,res))return;
  try{
-  const {messages=[],tier='default'}=req.body||{};
-  const bad=/tts|image|live|audio|embed|vision|learnlm|gemma|robotics|computer|exp/;
-  const q=tier!=='complex';
-  const ms=[process.env.CHAT_MODEL,...(q?await pick(/flash-lite/,bad):await pick(/pro/,bad)),...await pick(/flash/,bad)].filter(Boolean);
-  const contents=messages.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:String(m.content)}]}));
-  const im=(req.body?.imgs||[]).slice(0,3);if(im.length&&contents.length)contents[contents.length-1].parts.push(...im.map(i=>({inlineData:{mimeType:i.m,data:i.d}})));
+  const b=req.body||{};
+  const contents=(b.messages||[]).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:String(m.content).slice(0,12000)}]}));
   let err='';
-  for(const m of ms){
+  for(const m of (T[b.tier]||T.default)){
    try{
-    const body={contents,generationConfig:{maxOutputTokens:2048}};
-    if(q)body.generationConfig.thinkingConfig={thinkingBudget:0};
-    const j=await gem(m,body);
-    const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
-    if(!t)throw new Error('empty');
-    return res.json({text:t});
-   }catch(e){err+=m+': '+String(e.message).slice(0,80)+' | '}
+    let j;
+    try{j=await gem(m,{contents,generationConfig:{thinkingConfig:{thinkingBudget:0}}})}
+    catch(e){if(String(e.message).includes('gemini 400'))j=await gem(m,{contents});else throw e}
+    return res.json({text:(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join(''),model:m});
+   }catch(e){err+=m+': '+String(e.message).slice(0,100)+' | '}
   }
-  throw new Error(err||'no model');
+  throw new Error(err);
  }catch(e){res.status(500).json({error:String(e.message)})}}
