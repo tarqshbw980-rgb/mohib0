@@ -22,16 +22,16 @@ export async function gem(model,body){
  }
  throw new Error(last);
 }
-import crypto from 'node:crypto';
-const KU=process.env.KV_REST_API_URL||process.env.UPSTASH_REDIS_REST_URL,KT=process.env.KV_REST_API_TOKEN||process.env.UPSTASH_REDIS_REST_TOKEN;
-export const ADMIN='tarqshbw980@gmail.com';
-export async function kv(...c){if(!KU)throw new Error('db');const r=await fetch(KU,{method:'POST',headers:{Authorization:'Bearer '+KT},body:JSON.stringify(c)});const j=await r.json();if(j.error)throw new Error(j.error);return j.result}
-const SEC=()=>process.env.JWT_SECRET||KT||'x';
-export function sign(p){const b=Buffer.from(JSON.stringify({...p,exp:Date.now()+30*864e5})).toString('base64url');return b+'.'+crypto.createHmac('sha256',SEC()).update(b).digest('base64url')}
-export function verify(t){try{const [b,s]=String(t).split('.');if(s!==crypto.createHmac('sha256',SEC()).update(b).digest('base64url'))return null;const p=JSON.parse(Buffer.from(b,'base64url'));return p.exp>Date.now()?p:null}catch{return null}}
+const FK='AIzaSyABeZ3QCIfrGY0BSMzwE1k9DSQDhYIGuAU',DB='https://tatrk-f9b33-default-rtdb.asia-southeast1.firebasedatabase.app';
 export async function need(req,res){
- try{const p=verify((req.headers.authorization||'').replace('Bearer ',''));
- const raw=p&&await kv('HGET','users',p.e);
- if(!raw){res.status(401).json({error:'login'});return null}
- const u=JSON.parse(raw);if(u.banned){res.status(403).json({error:'تم حظر هذا الحساب'});return null}return u}
- catch(e){res.status(500).json({error:String(e.message)});return null}}
+ try{
+  const t=(req.headers.authorization||'').replace('Bearer ','');
+  if(!t){res.status(401).json({error:'login'});return null}
+  const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+FK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:t})});
+  const j=await r.json(),u=j.users&&j.users[0];
+  if(!u||u.disabled){res.status(401).json({error:'login'});return null}
+  const em=(u.email||'').toLowerCase();
+  const b=await (await fetch(DB+'/banned/'+em.replace(/\./g,',')+'.json?auth='+t)).json();
+  if(b===true){res.status(403).json({error:'banned'});return null}
+  return {email:em,uid:u.localId};
+ }catch(e){res.status(500).json({error:String(e.message)});return null}}
