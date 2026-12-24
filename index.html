@@ -5,10 +5,6 @@
 <title>المهيب الشمالي</title>
 <meta name="claude:search" content="تطبيق دردشة عربي بواجهة داكنة شبيهة بتطبيق Gemini مع قائمة جانبية للمحادثات المحفوظة، ومساعد ذكي، وإنشاء صور وصوت وفيديو. بألوان هادئة مستوحاة من علم الثورة السورية.">
 <link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0b0b0c"><link rel="icon" href="/icon.svg"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>
-  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
-</script>
-<script defer src="/_vercel/insights/script.js"></script>
 <style>
 :root{--bg:#0b0b0c;--sf:#161718;--sf2:#212325;--tx:#ececec;--mu:#9aa0a6;--gr:#2ea44f;--rd:#c62828;--bd:#2a2c2e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 :root[data-theme=light]{--bg:#fafafa;--sf:#fff;--sf2:#ececec;--tx:#111;--mu:#555;--bd:#ddd}
@@ -122,7 +118,7 @@ const $=s=>document.querySelector(s);
 const K='mh_state_v1';
 let S={chats:[],cur:null,theme:'dark',nbs:[{id:'nb1',name:'قناة لهيب الرصاص'}]};
 try{const r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
-var PT;function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}if(window.TOK){clearTimeout(PT);PT=setTimeout(push,2500)}}
+var PT;function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}if(window.ME){clearTimeout(PT);PT=setTimeout(push,2500)}}
 window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',save);
 const esc=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const SYS='أنت "المهيب الشمالي"، مساعد عربي ذكي. أجب بسرعة ودقة واختصار بالعربية الفصحى المبسطة في كل المجالات (طب، أسنان، هندسة، قانون، حسابات، صيانة، نكت، قصائد، مواويل). بدون تشكيل ظاهر إلا عند الضرورة. افترض الزمن الحالي والواقع العصري ما لم يطلب المستخدم غير ذلك. ';
@@ -194,17 +190,17 @@ async function go(retryText){
 $('#send').onclick=()=>go();
 $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!/Mobi|Android/i.test(navigator.userAgent)){e.preventDefault();go()}});
 $('#in').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px'});
-var TOK=localStorage.getItem('mh_tok')||'',ME=null;
-const HD=()=>({'Content-Type':'application/json',...(TOK?{Authorization:'Bearer '+TOK}:{})});
-async function api(p,b){const r=await fetch('/api/'+p,{method:'POST',headers:HD(),body:JSON.stringify(b)});if(r.status===401){showLogin();throw 0}if(!r.ok)throw 0;return r}
-async function ua(a,b){const r=await fetch('/api/u',{method:'POST',headers:HD(),body:JSON.stringify({...b,a})});const j=await r.json().catch(()=>({}));if(!r.ok){if(r.status===401&&a!=='login')showLogin();throw new Error(j.error||'خطأ')}return j}
+var ME=null;
+const EK=e=>String(e).replace(/\./g,','),ADM='tarqshbw980@gmail.com';
+async function api(p,b){const t=FB.auth.currentUser?await FB.auth.currentUser.getIdToken():'';const r=await fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify(b)});if(r.status===401){showLogin();throw 0}if(!r.ok)throw 0;return r}
 function showLogin(){$('#lgbox').style.display='flex'}
-async function doAuth(a){$('#lgm').textContent='...';try{const j=await ua(a,{email:$('#lge').value,password:$('#lgp').value,name:$('#lgn').value});TOK=j.token;localStorage.setItem('mh_tok',TOK);ME=j.user;$('#lgbox').style.display='none';$('#lgm').textContent='';await pull()}catch(x){$('#lgm').textContent=x.message}}
-function logout(){TOK='';ME=null;localStorage.removeItem('mh_tok');S.chats=[];S.cur=null;save();render();$('#pn').classList.remove('o');$('#drawer').classList.remove('o');showLogin()}
-async function pull(){const d=(await ua('pull')).data;if(d){try{const o=JSON.parse(d);if(o.chats&&o.chats.length){S.chats=o.chats;S.cur=null}}catch(e){}}else push();render()}
-async function push(){if(!TOK)return;try{const ch=S.chats.map(c=>({...c,msgs:c.msgs.map(m=>({r:m.r,t:m.t||(m.img?'[صورة]':m.aud?'[مقطع صوتي]':''),e:m.e}))}));await ua('push',{data:JSON.stringify({chats:ch})})}catch(e){}}
-async function adm(b){try{const st=await ua('stats');b.append(esc('div','cr','عدد المشتركين: '+st.users));const l=await ua('list');l.users.forEach(u=>{const r=esc('div','row');r.append(esc('span','',u.email+(u.banned?' 🚫':'')));if(u.email!==ME.email){const x=esc('button','chip',u.banned?'رفع الحظر':'حظر');x.onclick=async()=>{await ua('ban',{email:u.email,ban:!u.banned});panel('لوحة المطور',adm)};r.append(x)}b.append(r)})}catch(e){b.append(esc('div','cr','غير متاح'))}}
-async function boot(){if(!TOK)return showLogin();try{ME=(await ua('me')).user;await pull()}catch(e){showLogin()}}
+const AE={'auth/invalid-credential':'البريد أو كلمة المرور غير صحيحة','auth/email-already-in-use':'هذا البريد مسجل مسبقاً','auth/weak-password':'كلمة المرور ضعيفة (8 أحرف على الأقل)','auth/invalid-email':'البريد غير صحيح','auth/operation-not-allowed':'تسجيل البريد غير مفعّل في Firebase','auth/network-request-failed':'تحقق من الاتصال'};
+async function doAuth(a){$('#lgm').textContent='...';const e=$('#lge').value.trim(),p=$('#lgp').value;try{if(a==='register'){if(p.length<8)throw {code:'auth/weak-password'};const c=await FB.createUserWithEmailAndPassword(FB.auth,e,p);const n=$('#lgn').value.trim()||e.split('@')[0];await FB.updateProfile(c.user,{displayName:n});await FB.set(FB.ref(FB.db,'users/'+c.user.uid),{email:e.toLowerCase(),name:n,ts:Date.now()})}else await FB.signInWithEmailAndPassword(FB.auth,e,p);$('#lgm').textContent=''}catch(x){$('#lgm').textContent=AE[x.code]||('تعذر: '+(x.code||x.message))}}
+function logout(){FB.signOut(FB.auth);$('#pn').classList.remove('o');$('#drawer').classList.remove('o')}
+async function pull(){const d=(await FB.get(FB.ref(FB.db,'chats/'+ME.uid))).val();if(d){try{const o=JSON.parse(d);if(o.chats&&o.chats.length){S.chats=o.chats;S.cur=null}}catch(e){}}else push();render()}
+async function push(){if(!ME)return;try{const ch=S.chats.map(c=>({...c,msgs:c.msgs.map(m=>({r:m.r,t:m.t||(m.img?'[صورة]':m.aud?'[مقطع صوتي]':''),e:m.e}))}));await FB.set(FB.ref(FB.db,'chats/'+ME.uid),JSON.stringify({chats:ch}))}catch(e){}}
+async function adm(b){try{const us=Object.values((await FB.get(FB.ref(FB.db,'users'))).val()||{});const bn=(await FB.get(FB.ref(FB.db,'banned'))).val()||{};b.append(esc('div','cr','عدد المشتركين: '+us.length));us.forEach(u=>{const k=EK(u.email),isb=!!bn[k],r=esc('div','row');r.append(esc('span','',u.email+(isb?' 🚫':'')));if(u.email!==ME.email){const x=esc('button','chip',isb?'رفع الحظر':'حظر');x.onclick=async()=>{await FB.set(FB.ref(FB.db,'banned/'+k),isb?null:true);panel('لوحة المطور',adm)};r.append(x)}b.append(r)})}catch(e){b.append(esc('div','cr','غير متاح'))}}
+function boot(){FB.onAuthStateChanged(FB.auth,async u=>{if(!u){ME=null;S.chats=[];S.cur=null;save();render();showLogin();return}const em=(u.email||'').toLowerCase();ME={uid:u.uid,email:em,name:u.displayName||em,admin:em===ADM};$('#lgbox').style.display='none';try{await pull()}catch(e){render()}})}
 const du=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 let R=null;function sr(){if(R){R.stop();return}R=new (window.SpeechRecognition||window.webkitSpeechRecognition)();R.lang='ar-SA';R.continuous=true;R.interimResults=true;let f='';R.onresult=e=>{let t='';for(const r of e.results){if(r.isFinal)f+=r[0].transcript+' ';else t+=r[0].transcript}$('#in').value=f+t};R.onend=()=>{R=null;$('#mic').classList.remove('on');if($('#in').value.trim())go()};$('#mic').classList.add('on');R.start()}
 let rec=false;
@@ -270,7 +266,15 @@ let lp;document.addEventListener('touchstart',e=>{const m=e.target.closest&&e.ta
 (function(){try{const ic=n=>{const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.fillStyle='#1f7a3a';x.fillRect(0,0,n,n/3);x.fillStyle='#f2f2f2';x.fillRect(0,n/3,n,n/3);x.fillStyle='#000';x.fillRect(0,2*n/3,n,n/3);x.fillStyle='#c62828';x.font=(n/5)+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('★ ★ ★',n/2,n/2);return c.toDataURL('image/png')};
 const mk=new Blob([JSON.stringify({name:'المهيب الشمالي',short_name:'المهيب',lang:'ar',dir:'rtl',start_url:location.origin+'/',scope:location.origin+'/',display:'standalone',background_color:'#0b0b0c',theme_color:'#0b0b0c',icons:[{src:ic(192),sizes:'192x192',type:'image/png',purpose:'any'},{src:ic(512),sizes:'512x512',type:'image/png',purpose:'any'}]})],{type:'application/manifest+json'});
 document.querySelector('link[rel=manifest]').href=URL.createObjectURL(mk)}catch(e){}})();
-theme();render();boot();
+theme();render();addEventListener('fbready',boot);if(window.FB)boot();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged,updateProfile} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getDatabase,ref,get,set} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+const app=initializeApp({apiKey:"AIzaSyABeZ3QCIfrGY0BSMzwE1k9DSQDhYIGuAU",authDomain:"tatrk-f9b33.firebaseapp.com",databaseURL:"https://tatrk-f9b33-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"tatrk-f9b33",storageBucket:"tatrk-f9b33.firebasestorage.app",messagingSenderId:"325426598906",appId:"1:325426598906:web:5a51393f8d4f20da8eca43"});
+window.FB={auth:getAuth(app),db:getDatabase(app),ref,get,set,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged,updateProfile};
+dispatchEvent(new Event('fbready'));
 </script>
 </body>
 </html>
