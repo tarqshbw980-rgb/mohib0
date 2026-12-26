@@ -1,24 +1,26 @@
-const keys=()=>(process.env.GEMINI_KEYS||process.env.GEMINI_API_KEY||'').split(',').map(s=>s.trim()).filter(Boolean);
-let CACHE=null;
-export async function models(){
+const keys=p=>(process.env['GEMINI_KEYS_'+p]||process.env.GEMINI_KEYS||process.env.GEMINI_API_KEY||'').split(/[,\s]+/).filter(Boolean);
+const DEAD=new Map();let CACHE=null;
+export async function models(pool='CHAT'){
  if(CACHE)return CACHE;
- const k=keys()[0];if(!k)return [];
+ const k=keys(pool)[0];if(!k)return [];
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':k}});
- const j=await r.json();
- CACHE=(j.models||[]).map(m=>m.name.replace('models/',''));return CACHE;
+ const j=await r.json();CACHE=(j.models||[]).map(m=>m.name.replace('models/',''));return CACHE;
 }
-export async function pick(re,avoid){
- const l=await models();
+export async function pick(re,avoid,pool){
+ const l=await models(pool);
  return l.filter(n=>re.test(n)&&!(avoid&&avoid.test(n))).sort().reverse();
 }
-export async function gem(model,body){
- const ks=keys();if(!ks.length)throw new Error('no key');
+export async function gem(model,body,pool='CHAT'){
+ const all=keys(pool);if(!all.length)throw new Error('no key');
+ const now=Date.now();let ks=all.filter(k=>!(DEAD.get(k)>now));if(!ks.length)ks=all;
  let last='';
  for(const k of ks){
   const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify(body)});
   if(r.ok)return r.json();
   const t=await r.text();last='gemini '+r.status+' '+t.slice(0,200);
-  if(![429,403,500,503].includes(r.status))break;
+  const bad=r.status===400&&/API[_ ]key/i.test(t);
+  if(r.status===429)DEAD.set(k,now+600000);else if(r.status===403||bad)DEAD.set(k,now+3600000);
+  if(![429,403,500,503].includes(r.status)&&!bad)break;
  }
  throw new Error(last);
 }
