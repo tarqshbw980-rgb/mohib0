@@ -77,7 +77,7 @@ body{user-select:none;-webkit-user-select:none}.m,textarea,input{user-select:tex
 #priv.on{background:var(--tx);color:var(--bg)}#mrow{display:flex;padding:0 6px 6px}#mrow select{background:var(--sf);color:var(--tx);border:1px solid var(--bd);border-radius:18px;padding:6px 12px;font-size:13px}
 .sg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:340px}.sg button{background:var(--sf);border:1px solid var(--bd);padding:10px 14px;border-radius:20px;font-size:14px}
 .av{width:72px;height:72px;border-radius:50%;object-fit:cover;display:block;margin:10px auto}.tx{width:100%;padding:12px;margin:8px 0;border-radius:12px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);font-size:16px}
-.pb .chip{display:block;width:100%;margin:6px 0;padding:12px;text-align:center}.pb .mbar .chip{width:auto;flex:none;display:inline-block}.mbar{display:flex;gap:6px;overflow-x:auto;padding:6px 0}#mapd{height:62vh;border-radius:14px}</style>
+.pb .chip{display:block;width:100%;margin:6px 0;padding:12px;text-align:center}.pb .mbar .chip{width:auto;flex:none;display:inline-block}.mbar{display:flex;gap:6px;overflow-x:auto;padding:6px 0}#mapd{height:62vh;border-radius:14px}.arw{font-size:30px;color:#2ea44f;text-shadow:0 0 4px #000;transition:transform .3s}</style>
 </head>
 <body>
 <div id="app">
@@ -118,7 +118,7 @@ const $=s=>document.querySelector(s);
 const K='mh_state_v1';
 let S={chats:[],cur:null,theme:'dark',nbs:[{id:'nb1',name:'قناة لهيب الرصاص'}]};
 try{const r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
-var PT;function save(){if(window.PRIV)return;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}if(window.ME){clearTimeout(PT);PT=setTimeout(push,2500)}}
+var PT;function save(){if(window.PRIV)return;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){try{localStorage.setItem(K,JSON.stringify(S,(k,v)=>(k==='vid'||k==='aud'||k==='img')?undefined:v))}catch(e2){}}if(window.ME){clearTimeout(PT);PT=setTimeout(push,2500)}}
 window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',save);
 const esc=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const SYS='';
@@ -135,12 +135,14 @@ function render(){
 function bubble(m,i){
  const w=esc('div');const d=esc('div','m '+(m.r==='u'?'u':'')+(m.e?' err':''),m.t);w.append(d);
  if(m.img){const im=esc('img');im.src=m.img;im.style.cssText='max-width:100%;border-radius:16px;display:block;margin:8px 0';const a=esc('a','chip','تحميل الصورة');a.href=m.img;a.download='image.png';w.append(im,a)}
+ if(m.vid){const vd=document.createElement('video');vd.controls=true;vd.src=m.vid;vd.style.cssText='width:100%;border-radius:14px;margin:8px 0';const a=esc('a','chip','تحميل الفيديو');a.href=m.vid;a.download='video.webm';w.append(vd,a)}
  if(m.aud){const au=document.createElement('audio');au.controls=true;au.src=m.aud;au.addEventListener('play',()=>{if(AU){AU.pause();AU=null}document.querySelectorAll('audio').forEach(a=>{if(a!==au)a.pause()})});au.style.cssText='width:100%;margin:8px 0';const a=esc('a','chip','تحميل الصوت');a.href=m.aud;a.download='audio.wav';w.append(au,a)}
  if(m.r==='a'){const a=esc('div','acts');
   const b=(l,f)=>{const x=esc('button','',l);x.onclick=e=>{x.classList.add('flash');setTimeout(()=>x.classList.remove('flash'),300);f(x,e)};a.append(x);return x};
   b('🔈 استماع',async x=>{if(AB===x){stopAll();return}stopAll();AB=x;x.textContent='⏳ جاري...';try{const r=await api('tts',{text:m.t.slice(0,1500),gender:'m',voice:'عادي'});if(AB!==x)return;AU=new Audio(URL.createObjectURL(await r.blob()));AU.onended=()=>stopAll();AU.play();x.textContent='⏹ إيقاف 🟢'}catch(e){AB=null;x.textContent='🔈 استماع';fail('تعذر تشغيل الصوت حالياً')}});
   b('نسخ',async x=>{try{await navigator.clipboard.writeText(m.t);x.textContent='تم ✓';setTimeout(()=>x.textContent='نسخ',1200)}catch(e){fail('تعذر النسخ')}});
   b('مشاركة',async()=>{try{await navigator.share({text:m.t})}catch(e){}});
+  b('↻ إعادة إرسال',()=>{const c=cur();if(!c||i<1||!c.msgs[i-1]||c.msgs[i-1].r!=='u')return;const q=c.msgs[i-1].t;c.msgs.splice(i,1);save();render();go(q)});
   b('⋮',(x)=>{const old=a.querySelector('.pop');if(old){old.remove();return}const p=esc('div','pop');
    const c=cur();
    [['📌 تثبيت',()=>{c.pinned=!c.pinned}],['📓 إضافة إلى دفتر الملاحظات',()=>{c.nb=S.nbs[0].id}],['✏️ إعادة تسمية',()=>{const n=prompt?null:null;ren(c)}],['🗑 حذف',()=>{del(c)}]].forEach(([l,f])=>{const y=esc('button','',l);y.onclick=()=>{f();p.remove();save();render()};p.append(y)});
@@ -159,14 +161,14 @@ async function go(retryText){
  const fl=files;files=[];chips();save();render();
  busy=true;let m=mode;mode=null;let spoken=txt;
  if(!m){if(/(صمم|اعمل|سوي|ولد|ولّد|أنشئ|انشئ|اصنع|اعطني|عطني)\S*\s*(لي|لنا)?\s*(مقطع|تسجيل)?\s*(صوتية|صوتيه|صوتي)|حول\S*\s*(لي\s*)?(لصوت|إلى صوت)/.test(txt))m='aud';
-  else if(/(صمم|ارسم|ولد|ولّد|أنشئ|انشئ|اصنع|اعمل|سوي|عطني|اعطني)\S*\s*(لي|لنا)?\s*(صورة|صوره|لوغو|شعار|بوستر)/.test(txt))m='img'}
+  else if(/(صمم|ارسم|ولد|ولّد|أنشئ|انشئ|اصنع|اعمل|سوي|عطني|اعطني)\S*\s*(لي|لنا)?\s*(صورة|صوره|لوغو|شعار|بوستر)/.test(txt))m='img';else if(/(صمم|اعمل|سوي|ولد|ولّد|أنشئ|انشئ|اصنع|اعطني|عطني)\S*\s*(لي|لنا)?\s*(مقطع\s*)?(فيديو|فيلم)/.test(txt))m='vid'}
  if(m==='aud'){const t2=txt.replace(/(صمم|اعمل|سوي|ولد|ولّد|أنشئ|انشئ|اصنع|اعطني|عطني|حول)\S*\s*(لي|لنا)?\s*(مقطع|تسجيل)?\s*(صوتية|صوتيه|صوتي|لصوت|إلى صوت)(\s*(لهذا|هذا|هاد|هاي|التالي)\s*(النص|الكلام|القصيدة|الموال|الاغنية|الأغنية)?)?\s*[:：\-]?\s*/,'').trim();spoken=t2||txt}
  let gq=$('#gender').value,vq=$('#voice').value;
  if(m==='aud'){if(/حوار/.test(txt)){gq='d';vq=/أطفال|طفل/.test(txt)?'حوار للأطفال (مضحك)':'حوار إعلاني تلفزيوني (شخصان)'}else if(/أطفال|طفل|طفلة/.test(txt)){gq='k';vq='طفل مرح'}else{const mm=Object.entries({'حزين':'حزين/رثاء','شهيد':'كلام للشهيد','حماس':'حماسي','إعلان':'إعلاني تلفزيوني','وثائق':'توثيقي','موال':'موال/شاعر','قصيدة':'موال/شاعر','غناء':'مطرب','أغنية':'مطرب','خطاب':'خطابي'}).find(([k])=>txt.includes(k));if(mm){gq='m';vq=mm[1]}}}
  if(m){const s=status(m==='img'?'جاري التوليد...':'جاري الإنشاء...');
  let x;try{
-  if(m==='vid')throw 0;
-  if(m==='img'){const j=await (await api('image',{prompt:txt})).json();x={r:'a',t:'',img:j.image}}
+  if(m==='vid'){x=await makeVideo(txt,s)}else
+  if(m==='img'){const rf=fl.find(f=>f.type&&f.type.startsWith('image/'));const j=await (await api('image',{prompt:txt,ref:rf?await du(rf):null})).json();x={r:'a',t:'',img:j.image}}
   else{const r=await api('tts',{text:spoken,gender:gq,voice:vq});x={r:'a',t:'',aud:await du(await r.blob())}}
  }catch(e){x={r:'a',t:'تعذر الإنشاء حالياً',e:1}}
  s.remove();busy=false;c.msgs.push(x);save();render();
@@ -198,7 +200,7 @@ async function api(p,b){const t=FB.auth.currentUser?await FB.auth.currentUser.ge
 function showLogin(){$('#lgbox').style.display='flex'}
 const AE={'auth/invalid-credential':'البريد أو كلمة المرور غير صحيحة','auth/email-already-in-use':'هذا البريد مسجل مسبقاً','auth/weak-password':'كلمة المرور ضعيفة (8 أحرف على الأقل)','auth/invalid-email':'البريد غير صحيح','auth/operation-not-allowed':'تسجيل البريد غير مفعّل في Firebase','auth/network-request-failed':'تحقق من الاتصال'};
 async function doAuth(a){$('#lgm').textContent='...';const e=$('#lge').value.trim(),p=$('#lgp').value;try{if(a==='register'){if(p.length<8)throw {code:'auth/weak-password'};const c=await FB.createUserWithEmailAndPassword(FB.auth,e,p);const n=$('#lgn').value.trim()||e.split('@')[0];await FB.updateProfile(c.user,{displayName:n});await FB.set(FB.ref(FB.db,'users/'+c.user.uid),{email:e.toLowerCase(),name:n,ts:Date.now()})}else await FB.signInWithEmailAndPassword(FB.auth,e,p);$('#lgm').textContent=''}catch(x){$('#lgm').textContent=AE[x.code]||('تعذر: '+(x.code||x.message))}}
-function logout(){FB.signOut(FB.auth);$('#pn').classList.remove('o');$('#drawer').classList.remove('o')}
+function logout(){if(!confirm('تأكيد تسجيل الخروج؟'))return;FB.signOut(FB.auth);$('#pn').classList.remove('o');$('#drawer').classList.remove('o')}
 async function pull(){const d=(await FB.get(FB.ref(FB.db,'chats/'+ME.uid))).val();if(d){try{const o=JSON.parse(d);if(o.chats&&o.chats.length){S.chats=o.chats;S.cur=null}}catch(e){}}else push();render()}
 async function push(){if(!ME)return;try{const ch=S.chats.map(c=>({...c,msgs:c.msgs.map(m=>({r:m.r,t:m.t||(m.img?'[صورة]':m.aud?'[مقطع صوتي]':''),e:m.e}))}));await FB.set(FB.ref(FB.db,'chats/'+ME.uid),JSON.stringify({chats:ch}))}catch(e){}}
 async function adm(b){try{const us=Object.values((await FB.get(FB.ref(FB.db,'users'))).val()||{});const bn=(await FB.get(FB.ref(FB.db,'banned'))).val()||{};b.append(esc('div','cr','عدد المشتركين: '+us.length));us.forEach(u=>{const k=EK(u.email),isb=!!bn[k],r=esc('div','row');r.append(esc('span','',u.email+(isb?' 🚫':'')));if(u.email!==ME.email){const x=esc('button','chip',isb?'رفع الحظر':'حظر');x.onclick=async()=>{await FB.set(FB.ref(FB.db,'banned/'+k),isb?null:true);panel('لوحة المطور',adm)};r.append(x)}b.append(r)})}catch(e){b.append(esc('div','cr','غير متاح'))}}
@@ -243,7 +245,7 @@ function drawer(){
  b.append(esc('div','sec','الروابط'));
  [['🟢 قناة الواتساب','https://whatsapp.com/channel/0029VbCvmmy6BIEbjDBMRK44'],['🔵 صفحة الفيسبوك','https://www.facebook.com/profile.php?id=61596609008336'],['💬 واتساب المطور','https://wa.me/963943601881']].forEach(([t,u])=>{const a=item('',t,()=>window.open(u,'_blank','noopener'));b.append(a)});
  b.append(esc('div','sec','الإعدادات'));
- b.append(item('⚙️','الإعدادات',()=>panel('الإعدادات',settings)));if(ME&&ME.admin)b.append(item('🛠','لوحة المطور',()=>panel('لوحة المطور',adm)));
+ b.append(item('⚙️','الإعدادات',()=>panel('الإعدادات',settings)));if(ME&&ME.admin)b.append(item('🛠','لوحة المطور',()=>panel('لوحة المطور',adm)));if(ME&&ME.admin)b.append(item('🧪','اختبار المزودين',()=>panel('اختبار المزودين',provPanel)));
  const st=esc('div');st.id='set';
  const lb=esc('label');lb.append(esc('span','','المظهر الفاتح'));const cb=document.createElement('input');cb.type='checkbox';cb.checked=S.theme==='light';cb.onchange=()=>{S.theme=cb.checked?'light':'dark';theme();save()};lb.append(cb);st.append(lb);
  b.append(st)}
@@ -287,7 +289,64 @@ async function mapTab(b){const bar=esc('div','mbar'),d=esc('div');d.id='mapd';b.
  const str=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
  sat.addTo(mp);L.control.layers({'قمر صناعي':sat,'شوارع':str}).addTo(mp);
  const me=esc('button','chip','📍 موقعي');me.onclick=()=>navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];if(MK)MK.remove();MK=L.marker(ll,{icon:L.divIcon({html:'<div style="font-size:30px;color:#2ea44f;transform:rotate(-45deg)">➤</div>',className:''})}).addTo(mp);mp.flyTo(ll,16)},()=>{},{enableHighAccuracy:true});bar.append(me);
- GOV.forEach(([n,la,lo])=>{const x=esc('button','chip',n);x.onclick=()=>mp.flyTo([la,lo],10);bar.append(x)});setTimeout(()=>mp.invalidateSize(),300)}
+ GOV.forEach(([n,la,lo])=>{const x=esc('button','chip',n);x.onclick=()=>mp.flyTo([la,lo],10);bar.append(x)});routeUI(b,mp);setTimeout(()=>mp.invalidateSize(),300)}
+
+async function makeVideo(topic,st){
+ const setS=t=>{const sp=st.querySelector('span');if(sp)sp.textContent=t};
+ setS('جاري كتابة المشاهد...');
+ const j=await (await api('chat',{messages:[{role:'user',content:'اكتب مشاهد فيديو قصير عن: '+topic+'\nأجب بـ JSON فقط بلا أي نص آخر وبهذا الشكل: {"scenes":["وصف المشهد الأول بالإنجليزية","الثاني","الثالث","الرابع"],"narration":"نص التعليق الصوتي بالعربية الفصحى من 3 إلى 5 جمل"}'}]})).json();
+ let o;try{o=JSON.parse(j.text.replace(/```json|```/g,'').trim())}catch(e){throw 0}
+ const sc=(o.scenes||[]).slice(0,4);if(!sc.length)throw 0;
+ const ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
+ const imgs=[];
+ for(let i=0;i<sc.length;i++){setS('جاري إنشاء المشهد '+(i+1)+' من '+sc.length+'...');const r=await (await api('image',{prompt:sc[i]})).json();const im=new Image();im.src=r.image;await im.decode();imgs.push(im)}
+ setS('جاري تجهيز الصوت...');
+ const ab=await (await api('tts',{text:o.narration||topic,gender:'m',voice:'توثيقي'})).arrayBuffer();
+ const buf=await ac.decodeAudioData(ab);
+ setS('جاري تركيب الفيديو...');
+ const dur=Math.max(6,Math.min(60,buf.duration+0.5));
+ return {r:'a',t:'',vid:await composeVideo(imgs,buf,ac,dur)};
+}
+function composeVideo(imgs,buf,ac,dur){return new Promise(res=>{
+ const cv=document.createElement('canvas');cv.width=960;cv.height=540;const x=cv.getContext('2d');
+ const dst=ac.createMediaStreamDestination(),bs=ac.createBufferSource();bs.buffer=buf;bs.connect(dst);
+ const stm=cv.captureStream(25);dst.stream.getAudioTracks().forEach(t=>stm.addTrack(t));
+ const mt=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm';
+ const rc=new MediaRecorder(stm,{mimeType:mt}),ch=[];rc.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
+ rc.onstop=()=>{const rd=new FileReader();rd.onload=()=>res(rd.result);rd.readAsDataURL(new Blob(ch,{type:'video/webm'}))};
+ const t0=performance.now(),n=imgs.length,seg=dur/n;
+ const dr=(im,a,z)=>{x.globalAlpha=a;const q=Math.max(960/im.width,540/im.height)*z,w=im.width*q,h=im.height*q;x.drawImage(im,(960-w)/2,(540-h)/2,w,h)};
+ function fr(){const t=(performance.now()-t0)/1000;if(t>=dur){rc.stop();return}const k=Math.min(n-1,Math.floor(t/seg)),p=(t-k*seg)/seg;x.globalAlpha=1;x.fillStyle='#000';x.fillRect(0,0,960,540);dr(imgs[k],1,1+0.12*p);if(k+1<n&&p>.85)dr(imgs[k+1],(p-.85)/.15,1);x.globalAlpha=1;requestAnimationFrame(fr)}
+ rc.start();bs.start();fr()})}
+async function provPanel(b){
+ [['chat','الدردشة'],['tts','الصوت'],['image','الصور']].forEach(([k,n])=>{const bt=esc('button','chip','فحص '+n),o=esc('div','cr','');bt.onclick=async()=>{o.textContent='...';try{const j=await (await api('status',{section:k})).json();o.textContent=j.results.map(r=>r.name+': '+r.status).join(' | ')}catch(e){o.textContent='تعذر الفحص'}};b.append(bt,o)});
+ const sw=esc('button','chip','جرّب التبديل التلقائي (الدردشة)'),so=esc('div','cr','');
+ sw.onclick=async()=>{so.textContent='...';try{const j=await (await api('status',{section:'switch'})).json();so.textContent='تخطّى '+j.skipped+' وردّ: '+j.provider}catch(e){so.textContent='فشل التبديل'}};b.append(sw,so)}
+const MA={'left':'انعطف يساراً','right':'انعطف يميناً','slight left':'انعطف قليلاً يساراً','slight right':'انعطف قليلاً يميناً','sharp left':'انعطف بحدة يساراً','sharp right':'انعطف بحدة يميناً','straight':'تابع مباشرة','uturn':'استدر'};
+function inst(s){const m=s.maneuver;if(m.type==='depart')return 'انطلق';if(m.type==='arrive')return 'وصلت إلى وجهتك';if(/roundabout|rotary/.test(m.type))return 'ادخل الدوار'+(m.exit?' واخرج من المخرج '+m.exit:'');return (MA[m.modifier]||'تابع')+(s.name?' إلى '+s.name:'')}
+function dist(a,b){const R=6371000,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r,h=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function bearing(a,b){const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return (Math.atan2(y,x)/r+360)%360}
+async function osrm(a,c){const key='rt_'+a+'>'+c;try{const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a[1]+','+a[0]+';'+c[1]+','+c[0]+'?overview=full&geometries=geojson&steps=true');const j=await r.json();if(!j.routes||!j.routes[0])throw 0;try{localStorage.setItem(key,JSON.stringify(j.routes[0]))}catch(e){}return j.routes[0]}catch(e){const k=localStorage.getItem(key);if(k)return JSON.parse(k);throw 0}}
+function routeUI(b,mp){
+ const row=esc('div','mbar'),A=document.createElement('select'),B=document.createElement('select');
+ [A,B].forEach(q=>{q.className='tx';q.style.width='auto';GOV.forEach(([n],i)=>q.append(new Option(n,i)))});B.value=2;
+ const g1=esc('button','chip','رسم المسار'),st=esc('button','chip','ابدأ'),info=esc('div','cr','');
+ row.append(esc('span','cr','من'),A,esc('span','cr','إلى'),B,g1,st);b.insertBefore(row,b.querySelector('#mapd'));b.append(info);
+ let line=null,rt=null,stp=[],ni=0,wid=null,arrow=null,last=null;
+ g1.onclick=async()=>{info.textContent='...';try{const a=GOV[A.value],c=GOV[B.value];rt=await osrm([a[1],a[2]],[c[1],c[2]]);if(line)line.remove();line=L.geoJSON(rt.geometry,{style:{color:'#2ea44f',weight:5}}).addTo(mp);mp.fitBounds(line.getBounds());stp=rt.legs[0].steps;ni=0;info.textContent='المسافة: '+Math.round(rt.distance/1000)+' كم — الزمن: '+Math.round(rt.duration/60)+' دقيقة'}catch(e){info.textContent='تعذر حساب المسار'}};
+ st.onclick=()=>{if(!rt){info.textContent='ارسم المسار أولاً';return}
+  if(wid!==null){navigator.geolocation.clearWatch(wid);wid=null;st.textContent='ابدأ';return}
+  st.textContent='إيقاف';
+  wid=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];let h=p.coords.heading;if((h==null||isNaN(h))&&last&&dist(last,ll)>3)h=bearing(last,ll);last=ll;
+   if(!arrow)arrow=L.marker(ll,{icon:L.divIcon({html:'<div class="arw">➤</div>',className:'',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(mp);else arrow.setLatLng(ll);
+   const el=arrow.getElement()&&arrow.getElement().firstChild;if(el&&h!=null&&!isNaN(h))el.style.transform='rotate('+(h-90)+'deg)';
+   mp.setView(ll,Math.max(mp.getZoom(),16));
+   while(ni<stp.length-1){const m=stp[ni].maneuver.location;if(dist(ll,[m[1],m[0]])<40)ni++;else break}
+   const s=stp[ni],m2=s.maneuver.location;info.textContent=inst(s)+' — بعد '+Math.round(dist(ll,[m2[1],m2[0]]))+' م'},()=>{info.textContent='فعّل خدمة الموقع'},{enableHighAccuracy:true,maximumAge:0})};
+}
+function tst(t){const d=esc('div','',t);d.style.cssText='position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--sf2);color:var(--tx);padding:10px 16px;border-radius:14px;z-index:60';document.body.append(d);setTimeout(()=>d.remove(),1800)}
+history.pushState({a:1},'');var BT=0;
+addEventListener('popstate',()=>{if($('#pn').classList.contains('o'))closeP();else if($('#drawer').classList.contains('o'))$('#drawer').classList.remove('o');else if($('#sheet').classList.contains('o'))$('#sheet').classList.remove('o');else{if(Date.now()-BT<2000){history.back();return}BT=Date.now();tst('اضغط رجوع مرة ثانية للخروج')}history.pushState({a:1},'')});
 theme();render();addEventListener('fbready',boot);if(window.FB)boot();
 </script>
 <script type="module">
